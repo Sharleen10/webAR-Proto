@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AR Furniture Placement</title>
+    <script src="https://cdn.jsdelivr.net/npm/@ar-js-org/ar.js@latest"></script>
+    <script src="https://aframe.io/releases/1.4.0/aframe.min.js"></script>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', sans-serif;
+        }
+        
+        #ui-container {
+            position: fixed;
+            top: 0;
+            width: 100%;
+            z-index: 100;
+            background: rgba(255, 255, 255, 0.95);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .main-ui {
+            display: flex;
+            justify-content: space-between;
+            padding: 15px;
+            align-items: center;
+        }
+        
+        .furniture-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 10px;
+            padding: 15px;
+            background: white;
+            border-top: 1px solid #eee;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .furniture-item {
+            text-align: center;
+            padding: 10px;
+            border-radius: 8px;
+            border: 2px solid #ddd;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .furniture-item:hover {
+            border-color: #4CAF50;
+            background: #f9f9f9;
+        }
+        
+        .furniture-item img {
+            width: 60px;
+            height: 60px;
+            object-fit: cover;
+            border-radius: 4px;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            background: #4CAF50;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        
+        .btn-secondary {
+            background: #2196F3;
+        }
+        
+        #measurement-display {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 10px 15px;
+            border-radius: 5px;
+            display: none;
+        }
+        
+        @media (max-width: 768px) {
+            .main-ui {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            .controls {
+                margin-top: 10px;
+                justify-content: center;
+            }
+            
+            .furniture-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- AR Scene -->
+    <a-scene embedded arjs="sourceType: webcam; debugUIEnabled: false;" 
+             vr-mode-ui="enabled: false" 
+             renderer="antialias: true; alpha: true">
+        
+        <!-- Camera -->
+        <a-camera position="0 0 0" look-controls-enabled="true"></a-camera>
+        
+        <!-- Marker for room reference -->
+        <a-marker type="pattern" url="data/pattern-room.patt">
+            <a-plane position="0 0 0" rotation="-90 0 0" width="2" height="2" 
+                    material="side: double; color: #7BC8A4; opacity: 0.5" 
+                    class="room-plane"></a-plane>
+        </a-marker>
+        
+        <!-- Dynamic furniture will be added here -->
+        <a-entity id="furniture-container"></a-entity>
+    </a-scene>
+    
+    <!-- UI Container -->
+    <div id="ui-container">
+        <div class="main-ui">
+            <h2 style="margin: 0; color: #333;">AR Furniture Showroom</h2>
+            <div class="controls">
+                <button class="btn" id="place-btn">Place Furniture</button>
+                <button class="btn btn-secondary" id="measure-btn">Measure Mode</button>
+                <button class="btn" id="clear-btn">Clear All</button>
+            </div>
+        </div>
+        
+        <div class="furniture-grid" id="furniture-grid">
+            <!-- Furniture items will be loaded dynamically -->
+        </div>
+    </div>
+    
+    <!-- Measurement Display -->
+    <div id="measurement-display">
+        <div>Length: <span id="length-value">0</span>m</div>
+        <div>Width: <span id="width-value">0</span>m</div>
+        <div>Height: <span id="height-value">0</span>m</div>
+    </div>
+    
+    <script>
+        // Furniture Data
+        const furnitureItems = [
+            { id: 1, name: "Modern Sofa", model: "models/sofa.glb", thumbnail: "thumbnails/sofa.jpg", dimensions: { length: 2.0, width: 0.9, height: 0.8 } },
+            { id: 2, name: "Wooden Table", model: "models/table.glb", thumbnail: "thumbnails/table.jpg", dimensions: { length: 1.2, width: 0.6, height: 0.75 } },
+            { id: 3, name: "Office Chair", model: "models/chair.glb", thumbnail: "thumbnails/chair.jpg", dimensions: { length: 0.6, width: 0.6, height: 1.0 } },
+            { id: 4, name: "Bookshelf", model: "models/bookshelf.glb", thumbnail: "thumbnails/bookshelf.jpg", dimensions: { length: 0.8, width: 0.3, height: 1.8 } },
+            { id: 5, name: "Bed", model: "models/bed.glb", thumbnail: "thumbnails/bed.jpg", dimensions: { length: 2.0, width: 1.5, height: 0.5 } },
+            { id: 6, name: "Dining Table", model: "models/dining_table.glb", thumbnail: "thumbnails/dining_table.jpg", dimensions: { length: 1.6, width: 0.9, height: 0.75 } }
+        ];
+        
+        // Current state
+        let currentMode = 'placement'; // 'placement' or 'measurement'
+        let selectedFurniture = null;
+        let placedFurniture = [];
+        let measurementStart = null;
+        let measurementEnd = null;
+        
+        // Initialize the app
+        document.addEventListener('DOMContentLoaded', function() {
+            loadFurnitureGrid();
+            setupEventListeners();
+            
+            // For demo purposes, we'll use placeholder thumbnails
+            replacePlaceholderThumbnails();
+        });
+        
+        // Load furniture selection grid
+        function loadFurnitureGrid() {
+            const grid = document.getElementById('furniture-grid');
+            grid.innerHTML = '';
+            
+            furnitureItems.forEach(item => {
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'furniture-item';
+                itemDiv.dataset.id = item.id;
+                itemDiv.innerHTML = `
+                    <img src="${item.thumbnail}" alt="${item.name}">
+                    <div style="margin-top: 5px; font-size: 12px;">${item.name}</div>
+                `;
+                
+                itemDiv.addEventListener('click', () => {
+                    selectFurniture(item);
+                    document.querySelectorAll('.furniture-item').forEach(el => {
+                        el.style.borderColor = '#ddd';
+                    });
+                    itemDiv.style.borderColor = '#4CAF50';
+                });
+                
+                grid.appendChild(itemDiv);
+            });
+        }
+        
+        // Select furniture item
+        function selectFurniture(item) {
+            selectedFurniture = item;
+            document.getElementById('place-btn').textContent = `Place ${item.name}`;
+            console.log(`Selected: ${item.name}`);
+        }
+        
+        // Set up event listeners
+        function setupEventListeners() {
+            // Place furniture button
+            document.getElementById('place-btn').addEventListener('click', function() {
+                if (currentMode === 'placement' && selectedFurniture) {
+                    placeFurnitureInScene();
+                }
+            });
+            
+            // Measurement mode toggle
+            document.getElementById('measure-btn').addEventListener('click', function() {
+                toggleMeasurementMode();
+            });
+            
+            // Clear all button
+            document.getElementById('clear-btn').addEventListener('click', function() {
+                clearAllFurniture();
+            });
+            
+            // Scene click for placement/measurement
+            document.querySelector('a-scene').addEventListener('click', function(evt) {
+                if (currentMode === 'measurement') {
+                    handleMeasurementClick(evt);
+                }
+            });
+        }
+        
+        // Place furniture in AR scene
+        function placeFurnitureInScene() {
+            if (!selectedFurniture) return;
+            
+            // Generate unique ID
+            const furnitureId = `furniture-${Date.now()}`;
+            
+            // Create furniture entity
+            const furnitureEl = document.createElement('a-entity');
+            furnitureEl.setAttribute('id', furnitureId);
+            furnitureEl.setAttribute('gltf-model', selectedFurniture.model);
+            furnitureEl.setAttribute('scale', '0.5 0.5 0.5');
+            furnitureEl.setAttribute('position', '0 0 0');
+            furnitureEl.setAttribute('class', 'placed-furniture');
+            furnitureEl.setAttribute('data-dimensions', JSON.stringify(selectedFurniture.dimensions));
+            
+            // Add rotation/drag controls (simplified for demo)
+            furnitureEl.setAttribute('draggable', '');
+            
+            // Add to scene
+            document.getElementById('furniture-container').appendChild(furnitureEl);
+            
+            // Store reference
+            placedFurniture.push({
+                id: furnitureId,
+                element: furnitureEl,
+                data: selectedFurniture
+            });
+            
+            console.log(`Placed ${selectedFurniture.name} in scene`);
+            
+            // Show measurement info
+            showMeasurementInfo(selectedFurniture.dimensions);
+        }
+        
+        // Toggle measurement mode
+        function toggleMeasurementMode() {
+            const measureBtn = document.getElementById('measure-btn');
+            const placeBtn = document.getElementById('place-btn');
+            
+            if (currentMode === 'placement') {
+                currentMode = 'measurement';
+                measureBtn.textContent = 'Exit Measure Mode';
+                measureBtn.style.background = '#FF9800';
+                placeBtn.disabled = true;
+                placeBtn.style.opacity = '0.5';
+                document.getElementById('measurement-display').style.display = 'block';
+                console.log('Measurement mode activated');
+            } else {
+                currentMode = 'placement';
+                measureBtn.textContent = 'Measure Mode';
+                measureBtn.style.background = '#2196F3';
+                placeBtn.disabled = false;
+                placeBtn.style.opacity = '1';
+                document.getElementById('measurement-display').style.display = 'none';
+                resetMeasurement();
+                console.log('Placement mode activated');
+            }
+        }
+        
+        // Handle measurement clicks
+        function handleMeasurementClick(evt) {
+            const position = evt.detail.intersection.point;
+            
+            if (!measurementStart) {
+                measurementStart = position;
+                console.log('Measurement started at:', position);
+            } else {
+                measurementEnd = position;
+                calculateMeasurement();
+            }
+        }
+        
+        // Calculate distance between two points
+        function calculateMeasurement() {
+            if (!measurementStart || !measurementEnd) return;
+            
+            const dx = measurementEnd.x - measurementStart.x;
+            const dy = measurementEnd.y - measurementStart.y;
+            const dz = measurementEnd.z - measurementStart.z;
+            
+            const length = Math.abs(dx).toFixed(2);
+            const width = Math.abs(dz).toFixed(2);
+            const height = Math.abs(dy).toFixed(2);
+            
+            // Update display
+            document.getElementById('length-value').textContent = length;
+            document.getElementById('width-value').textContent = width;
+            document.getElementById('height-value').textContent = height;
+            
+            console.log(`Measurement: L=${length}m, W=${width}m, H=${height}m`);
+            
+            // Reset for next measurement
+            measurementStart = measurementEnd;
+            measurementEnd = null;
+        }
+        
+        // Show furniture dimensions
+        function showMeasurementInfo(dimensions) {
+            document.getElementById('length-value').textContent = dimensions.length;
+            document.getElementById('width-value').textContent = dimensions.width;
+            document.getElementById('height-value').textContent = dimensions.height;
+            
+            // Temporarily show measurement display
+            const display = document.getElementById('measurement-display');
+            display.style.display = 'block';
+            display.style.background = 'rgba(76, 175, 80, 0.9)';
+            
+            setTimeout(() => {
+                if (currentMode !== 'measurement') {
+                    display.style.display = 'none';
+                } else {
+                    display.style.background = 'rgba(0, 0, 0, 0.7)';
+                }
+            }, 3000);
+        }
+        
+        // Reset measurement
+        function resetMeasurement() {
+            measurementStart = null;
+            measurementEnd = null;
+        }
+        
+        // Clear all furniture
+        function clearAllFurniture() {
+            placedFurniture.forEach(item => {
+                if (item.element.parentNode) {
+                    item.element.parentNode.removeChild(item.element);
+                }
+            });
+            
+            placedFurniture = [];
+            console.log('All furniture cleared');
+        }
+        
+        // Replace placeholder thumbnails with color blocks for demo
+        function replacePlaceholderThumbnails() {
+            const colors = ['#FFB74D', '#81C784', '#64B5F6', '#FF8A65', '#BA68C8', '#4DB6AC'];
+            
+            document.querySelectorAll('.furniture-item img').forEach((img, index) => {
+                // Create colored square as placeholder
+                const canvas = document.createElement('canvas');
+                canvas.width = 60;
+                canvas.height = 60;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = colors[index % colors.length];
+                ctx.fillRect(0, 0, 60, 60);
+                
+                // Add some furniture-like shape
+                ctx.fillStyle = '#5D4037';
+                if (index % 3 === 0) ctx.fillRect(10, 35, 40, 15); // Sofa base
+                if (index % 3 === 1) ctx.fillRect(20, 20, 20, 30); // Table
+                if (index % 3 === 2) ctx.fillRect(25, 35, 10, 25); // Chair
+                
+                img.src = canvas.toDataURL();
+            });
+        }
+    </script>
+</body>
+</html>
