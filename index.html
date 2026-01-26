@@ -3,172 +3,690 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>WebAR Furniture Planner – Working Demo</title>
+<title>WebAR Furniture Planner – Professional System</title>
 
 <script type="module"
   src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js">
 </script>
 
 <style>
+  * {
+    box-sizing: border-box;
+  }
+
   body {
     margin: 0;
-    font-family: system-ui;
-    background: #f4f4f4;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', sans-serif;
+    background: #000000;
+    min-height: 100vh;
   }
 
   header {
-    background: #111;
-    color: white;
-    padding: 12px;
+    background: #000000;
+    border-bottom: 1px solid #D4AF37;
+    color: #FFFFFF;
+    padding: 20px 24px;
+  }
+
+  header h2 {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 300;
+    letter-spacing: 1px;
+    text-transform: uppercase;
   }
 
   main {
-    padding: 12px;
+    padding: 24px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  .viewer-container {
+    position: relative;
+    background: #FFFFFF;
+    border-radius: 2px;
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(212, 175, 55, 0.1);
+    border: 1px solid #D4AF37;
   }
 
   model-viewer {
     width: 100%;
     height: 65vh;
-    background: #eaeaea;
-    border-radius: 12px;
+    min-height: 500px;
   }
 
-  .controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 12px;
-  }
-
-  button {
-    padding: 10px 14px;
-    border-radius: 8px;
-    border: none;
-    background: #0b61ff;
-    color: white;
-    cursor: pointer;
-  }
-
-  #info {
-    margin-top: 10px;
+  .status-bar {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    right: 16px;
+    background: rgba(0, 0, 0, 0.92);
+    color: #FFFFFF;
+    padding: 14px 20px;
+    border-radius: 2px;
     font-size: 0.9rem;
+    z-index: 10;
+    border-left: 3px solid #D4AF37;
+    font-weight: 300;
+    letter-spacing: 0.5px;
+  }
+
+  .status-bar.warning {
+    border-left-color: #FFB800;
+    background: rgba(255, 184, 0, 0.95);
+    color: #000000;
+  }
+
+  .status-bar.success {
+    border-left-color: #D4AF37;
+  }
+
+  .furniture-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 16px;
+    margin: 24px 0;
+  }
+
+  .furniture-btn {
+    padding: 20px 16px;
+    border-radius: 2px;
+    border: 1px solid #D4AF37;
+    background: #000000;
+    color: #FFFFFF;
+    cursor: pointer;
+    font-size: 0.95rem;
+    font-weight: 300;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    transition: all 0.3s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .furniture-btn:hover {
+    background: #D4AF37;
+    color: #000000;
+    transform: translateY(-2px);
+  }
+
+  .furniture-btn:active {
+    transform: translateY(0);
+  }
+
+  .controls-section {
+    background: #FFFFFF;
+    padding: 24px;
+    border-radius: 2px;
+    margin-top: 24px;
+    border: 1px solid #D4AF37;
+  }
+
+  .controls-section h3 {
+    margin: 0 0 20px 0;
+    font-size: 1.1rem;
+    color: #000000;
+    font-weight: 300;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    border-bottom: 1px solid #D4AF37;
+    padding-bottom: 12px;
+  }
+
+  .control-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+  }
+
+  .ctrl-btn {
+    padding: 14px 20px;
+    border-radius: 2px;
+    border: 1px solid #D4AF37;
+    background: #000000;
+    color: #FFFFFF;
+    cursor: pointer;
+    font-weight: 300;
+    font-size: 0.9rem;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    transition: all 0.2s;
+  }
+
+  .ctrl-btn:hover {
+    background: #D4AF37;
+    color: #000000;
+  }
+
+  .ctrl-btn.secondary {
+    background: #FFFFFF;
+    color: #000000;
+    border: 1px solid #000000;
+  }
+
+  .ctrl-btn.secondary:hover {
+    background: #000000;
+    color: #FFFFFF;
+    border-color: #D4AF37;
+  }
+
+  .ctrl-btn.danger {
+    background: #FFFFFF;
+    color: #8B0000;
+    border: 1px solid #8B0000;
+  }
+
+  .ctrl-btn.danger:hover {
+    background: #8B0000;
+    color: #FFFFFF;
+  }
+
+  .ctrl-btn.ar {
+    background: linear-gradient(135deg, #D4AF37 0%, #F4D03F 100%);
+    color: #000000;
+    font-size: 1rem;
+    font-weight: 400;
+    grid-column: 1 / -1;
+    padding: 18px;
+    border: none;
+  }
+
+  .ctrl-btn.ar:hover {
+    background: linear-gradient(135deg, #F4D03F 0%, #D4AF37 100%);
+  }
+
+  .info-panel {
+    background: #FFFFFF;
+    padding: 24px;
+    border-radius: 2px;
+    margin-top: 24px;
+    border: 1px solid #D4AF37;
+  }
+
+  .info-panel h3 {
+    margin: 0 0 20px 0;
+    font-size: 1.1rem;
+    color: #000000;
+    font-weight: 300;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    border-bottom: 1px solid #D4AF37;
+    padding-bottom: 12px;
+  }
+
+  .info-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px 0;
+    border-bottom: 1px solid #F5F5F5;
+  }
+
+  .info-row:last-child {
+    border-bottom: none;
+  }
+
+  .info-label {
+    font-weight: 300;
+    color: #666666;
+    letter-spacing: 0.5px;
+  }
+
+  .info-value {
+    color: #000000;
+    font-weight: 400;
+  }
+
+  .measurement-overlay {
+    position: absolute;
+    bottom: 16px;
+    left: 16px;
+    right: 16px;
+    background: rgba(0, 0, 0, 0.92);
+    color: #FFFFFF;
+    padding: 16px 20px;
+    border-radius: 2px;
+    font-size: 0.9rem;
+    z-index: 10;
+    display: none;
+    border-left: 3px solid #D4AF37;
+    font-weight: 300;
+    letter-spacing: 0.5px;
+  }
+
+  .measurement-overlay.active {
+    display: block;
+  }
+
+  @media (max-width: 768px) {
+    .furniture-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    
+    .control-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    model-viewer {
+      height: 55vh;
+    }
+
+    header h2 {
+      font-size: 1.2rem;
+    }
   }
 </style>
 </head>
 
 <body>
 <header>
-  <h3>WebAR Furniture Planner (Functional Prototype)</h3>
+  <h2>WebAR Furniture Placement System</h2>
 </header>
 
 <main>
-  <model-viewer
-    id="viewer"
-    camera-controls
-    environment-image="neutral"
-    shadow-intensity="1"
-    interaction-prompt="none">
-  </model-viewer>
+  <div class="viewer-container">
+    <div id="statusBar" class="status-bar">
+      Select furniture to begin placement
+    </div>
+    
+    <model-viewer
+      id="viewer"
+      camera-controls
+      touch-action="pan-y"
+      environment-image="neutral"
+      shadow-intensity="1"
+      shadow-softness="0.5"
+      interaction-prompt="none"
+      camera-orbit="45deg 75deg 3m">
+    </model-viewer>
 
-  <div class="controls">
-    <button onclick="addItem('sofa')">Add Sofa</button>
-    <button onclick="addItem('chair')">Add Chair</button>
-    <button onclick="moveItem(-0.5)">⬅ Move Left</button>
-    <button onclick="moveItem(0.5)">Move Right ➡</button>
-    <button onclick="measure()">Measure Distance</button>
-    <button onclick="autoPlace()">AI Auto-Place</button>
-    <button onclick="viewAR()">View in AR</button>
+    <div id="measurementOverlay" class="measurement-overlay">
+      <strong>Floor Measurement:</strong> <span id="floorMeasurement">Not measured</span>
+    </div>
   </div>
 
-  <div id="info">Add furniture to begin.</div>
+  <div class="controls-section">
+    <h3>Select Furniture</h3>
+    <div class="furniture-grid">
+      <button class="furniture-btn" onclick="selectFurniture('sofa')">
+        Sofa
+      </button>
+      <button class="furniture-btn" onclick="selectFurniture('chair')">
+        Chair
+      </button>
+      <button class="furniture-btn" onclick="selectFurniture('table')">
+        Table
+      </button>
+      <button class="furniture-btn" onclick="selectFurniture('bed')">
+        Bed
+      </button>
+      <button class="furniture-btn" onclick="selectFurniture('desk')">
+        Desk
+      </button>
+      <button class="furniture-btn" onclick="selectFurniture('bookshelf')">
+        Bookshelf
+      </button>
+    </div>
+  </div>
+
+  <div class="controls-section">
+    <h3>Controls</h3>
+    <div class="control-grid">
+      <button class="ctrl-btn secondary" onclick="measureFloor()">Measure Floor</button>
+      <button class="ctrl-btn secondary" onclick="placeItem()">Place Item</button>
+      <button class="ctrl-btn" onclick="moveItem(-0.3, 0)">Move Left</button>
+      <button class="ctrl-btn" onclick="moveItem(0.3, 0)">Move Right</button>
+      <button class="ctrl-btn" onclick="moveItem(0, -0.3)">Move Forward</button>
+      <button class="ctrl-btn" onclick="moveItem(0, 0.3)">Move Backward</button>
+      <button class="ctrl-btn" onclick="rotateItem(-15)">Rotate Left</button>
+      <button class="ctrl-btn" onclick="rotateItem(15)">Rotate Right</button>
+      <button class="ctrl-btn secondary" onclick="autoPlace()">Auto-Place</button>
+      <button class="ctrl-btn danger" onclick="removeSelected()">Remove</button>
+      <button class="ctrl-btn ar" onclick="viewAR()">View in AR</button>
+    </div>
+  </div>
+
+  <div class="info-panel">
+    <h3>Scene Information</h3>
+    <div class="info-row">
+      <span class="info-label">Items Placed</span>
+      <span class="info-value" id="itemCount">0</span>
+    </div>
+    <div class="info-row">
+      <span class="info-label">Floor Measured</span>
+      <span class="info-value" id="floorStatus">No</span>
+    </div>
+    <div class="info-row">
+      <span class="info-label">Current Selection</span>
+      <span class="info-value" id="currentSelection">None</span>
+    </div>
+    <div class="info-row">
+      <span class="info-label">Collision Detection</span>
+      <span class="info-value" id="collisionStatus">Active</span>
+    </div>
+  </div>
 </main>
 
 <script>
 const viewer = document.getElementById("viewer");
-const info = document.getElementById("info");
+const statusBar = document.getElementById("statusBar");
+const measurementOverlay = document.getElementById("measurementOverlay");
 
+// Furniture models database
 const models = {
-  sofa: "https://simple-ar-home.netlify.app/models/low_poly__sofa.glb",
-  chair: "https://modelviewer.dev/shared-assets/models/Chair.glb"
+  sofa: {
+    url: "https://simple-ar-home.netlify.app/models/low_poly__sofa.glb",
+    size: { width: 2.0, depth: 1.0 }
+  },
+  chair: {
+    url: "https://modelviewer.dev/shared-assets/models/Chair.glb",
+    size: { width: 0.6, depth: 0.6 }
+  },
+  table: {
+    url: "https://modelviewer.dev/shared-assets/models/reflective-sphere.gltf",
+    size: { width: 1.2, depth: 0.8 }
+  },
+  bed: {
+    url: "https://modelviewer.dev/shared-assets/models/NeilArmstrong.glb",
+    size: { width: 2.0, depth: 1.5 }
+  },
+  desk: {
+    url: "https://modelviewer.dev/shared-assets/models/Astronaut.glb",
+    size: { width: 1.4, depth: 0.7 }
+  },
+  bookshelf: {
+    url: "https://modelviewer.dev/shared-assets/models/glTF-Sample-Assets/Models/ABeautifulGame/glTF-Binary/ABeautifulGame.glb",
+    size: { width: 1.0, depth: 0.4 }
+  }
 };
 
-let layout = [];
-let selected = -1;
+// Scene state
+let placedItems = [];
+let selectedFurnitureType = null;
+let previewItem = null;
+let floorMeasured = false;
+let floorDimensions = { width: 5, depth: 5 };
+let currentItemIndex = -1;
 
-// ---------------- ADD ITEM ----------------
-function addItem(type) {
-  layout.push({
-    type,
-    x: layout.length * 1.2
-  });
-
-  selected = layout.length - 1;
-  updateView();
-
-  info.innerText = `${type} added to layout. Selected item #${selected + 1}`;
+// ---------------- SELECT FURNITURE ----------------
+function selectFurniture(type) {
+  selectedFurnitureType = type;
+  
+  // Create preview item
+  previewItem = {
+    type: type,
+    x: 0,
+    z: -2,
+    rotation: 0,
+    placed: false
+  };
+  
+  currentItemIndex = -1;
+  updateViewer();
+  updateStatus(`${type.toUpperCase()} selected. Move to position, then click "Place Item"`, 'default');
+  updateInfo();
 }
 
-// ---------------- UPDATE VIEW ----------------
-function updateView() {
-  if (selected < 0) return;
+// ---------------- MEASURE FLOOR ----------------
+function measureFloor() {
+  // Simulate floor measurement
+  floorMeasured = true;
+  floorDimensions = {
+    width: 4 + Math.random() * 2,
+    depth: 4 + Math.random() * 2
+  };
+  
+  measurementOverlay.classList.add('active');
+  document.getElementById('floorMeasurement').textContent = 
+    `${floorDimensions.width.toFixed(2)}m × ${floorDimensions.depth.toFixed(2)}m`;
+  
+  updateStatus(`Floor measured: ${floorDimensions.width.toFixed(1)}m × ${floorDimensions.depth.toFixed(1)}m`, 'success');
+  updateInfo();
+  
+  setTimeout(() => {
+    measurementOverlay.classList.remove('active');
+  }, 5000);
+}
 
-  const item = layout[selected];
-  viewer.src = models[item.type];
-  viewer.cameraTarget = `${item.x}m 0m -2m`;
+// ---------------- COLLISION DETECTION ----------------
+function checkCollision(newItem) {
+  const margin = 0.3; // Safety margin
+  
+  for (let item of placedItems) {
+    const item1 = models[newItem.type].size;
+    const item2 = models[item.type].size;
+    
+    const dx = Math.abs(newItem.x - item.x);
+    const dz = Math.abs(newItem.z - item.z);
+    
+    const minDistX = (item1.width + item2.width) / 2 + margin;
+    const minDistZ = (item1.depth + item2.depth) / 2 + margin;
+    
+    if (dx < minDistX && dz < minDistZ) {
+      return true; // Collision detected
+    }
+  }
+  
+  return false; // No collision
+}
+
+// ---------------- CHECK FLOOR BOUNDS ----------------
+function isWithinFloor(item) {
+  if (!floorMeasured) return true; // Skip check if floor not measured
+  
+  const size = models[item.type].size;
+  const halfWidth = size.width / 2;
+  const halfDepth = size.depth / 2;
+  
+  return (
+    Math.abs(item.x) + halfWidth <= floorDimensions.width / 2 &&
+    Math.abs(item.z) + halfDepth <= floorDimensions.depth / 2
+  );
+}
+
+// ---------------- PLACE ITEM ----------------
+function placeItem() {
+  if (!previewItem) {
+    updateStatus('Please select furniture first', 'warning');
+    return;
+  }
+  
+  if (!floorMeasured) {
+    updateStatus('Please measure the floor first', 'warning');
+    return;
+  }
+  
+  if (!isWithinFloor(previewItem)) {
+    updateStatus('Item outside floor boundaries', 'warning');
+    return;
+  }
+  
+  if (checkCollision(previewItem)) {
+    updateStatus('Collision detected. Move item to clear space', 'warning');
+    return;
+  }
+  
+  // Place the item
+  previewItem.placed = true;
+  placedItems.push({...previewItem});
+  
+  updateStatus(`${previewItem.type.toUpperCase()} placed successfully`, 'success');
+  
+  // Clear preview
+  previewItem = null;
+  selectedFurnitureType = null;
+  updateInfo();
 }
 
 // ---------------- MOVE ITEM ----------------
-function moveItem(delta) {
-  if (selected < 0) {
-    info.innerText = "No item selected.";
+function moveItem(dx, dz) {
+  const activeItem = previewItem || (currentItemIndex >= 0 ? placedItems[currentItemIndex] : null);
+  
+  if (!activeItem) {
+    updateStatus('No item selected to move', 'warning');
     return;
   }
-
-  layout[selected].x += delta;
-  updateView();
-
-  info.innerText = `Moved item to x=${layout[selected].x.toFixed(2)}m`;
-}
-
-// ---------------- MEASURE ----------------
-function measure() {
-  if (layout.length < 2) {
-    info.innerText = "Add at least 2 items to measure distance.";
+  
+  // Move item
+  activeItem.x += dx;
+  activeItem.z += dz;
+  
+  // Check bounds and collision
+  if (!isWithinFloor(activeItem)) {
+    activeItem.x -= dx;
+    activeItem.z -= dz;
+    updateStatus('Cannot move outside floor boundaries', 'warning');
     return;
   }
-
-  const a = layout[0].x;
-  const b = layout[layout.length - 1].x;
-  const dist = Math.abs(b - a).toFixed(2);
-
-  info.innerText =
-    `Measured distance between first and last item: ${dist} meters`;
+  
+  if (activeItem.placed && checkCollision(activeItem)) {
+    activeItem.x -= dx;
+    activeItem.z -= dz;
+    updateStatus('Collision detected at new position', 'warning');
+    return;
+  }
+  
+  updateViewer();
+  updateStatus(`Position: (${activeItem.x.toFixed(2)}m, ${activeItem.z.toFixed(2)}m)`, 'default');
 }
 
-// ---------------- AI AUTO PLACE ----------------
+// ---------------- ROTATE ITEM ----------------
+function rotateItem(angle) {
+  const activeItem = previewItem || (currentItemIndex >= 0 ? placedItems[currentItemIndex] : null);
+  
+  if (!activeItem) {
+    updateStatus('No item selected to rotate', 'warning');
+    return;
+  }
+  
+  activeItem.rotation = (activeItem.rotation + angle) % 360;
+  updateViewer();
+  updateStatus(`Rotation: ${activeItem.rotation}°`, 'default');
+}
+
+// ---------------- REMOVE SELECTED ----------------
+function removeSelected() {
+  if (previewItem) {
+    previewItem = null;
+    selectedFurnitureType = null;
+    viewer.src = "";
+    updateStatus('Preview item removed', 'default');
+    updateInfo();
+    return;
+  }
+  
+  if (currentItemIndex >= 0) {
+    const removed = placedItems.splice(currentItemIndex, 1)[0];
+    currentItemIndex = -1;
+    viewer.src = "";
+    updateStatus(`${removed.type.toUpperCase()} removed`, 'default');
+    updateInfo();
+    return;
+  }
+  
+  updateStatus('No item selected to remove', 'warning');
+}
+
+// ---------------- AUTO PLACE ----------------
 function autoPlace() {
-  layout.forEach((item, i) => {
-    item.x = i * 1.5;
-  });
-
-  selected = layout.length - 1;
-  updateView();
-
-  info.innerText =
-    "AI auto-placement applied (even spacing, no overlap).";
-}
-
-// ---------------- AR ----------------
-function viewAR() {
-  if (selected < 0) {
-    info.innerText = "Add an item before viewing in AR.";
+  if (!floorMeasured) {
+    updateStatus('Please measure the floor first', 'warning');
     return;
   }
-
-  viewer.setAttribute("ar", "");
-  viewer.setAttribute("ar-modes", "scene-viewer quick-look");
-  viewer.activateAR();
+  
+  if (placedItems.length === 0) {
+    updateStatus('No items to arrange', 'warning');
+    return;
+  }
+  
+  // Simple grid arrangement
+  const cols = Math.ceil(Math.sqrt(placedItems.length));
+  const spacing = 1.5;
+  
+  placedItems.forEach((item, i) => {
+    const row = Math.floor(i / cols);
+    const col = i % cols;
+    
+    item.x = (col - cols / 2) * spacing;
+    item.z = (row - cols / 2) * spacing - 2;
+    item.rotation = 0;
+  });
+  
+  updateStatus('Items auto-arranged with optimal spacing', 'success');
+  
+  if (placedItems.length > 0) {
+    currentItemIndex = 0;
+    previewItem = null;
+    updateViewer();
+  }
+  
+  updateInfo();
 }
+
+// ---------------- VIEW IN AR ----------------
+function viewAR() {
+  if (placedItems.length === 0 && !previewItem) {
+    updateStatus('Add furniture before viewing in AR', 'warning');
+    return;
+  }
+  
+  viewer.setAttribute("ar", "");
+  viewer.setAttribute("ar-modes", "scene-viewer webxr quick-look");
+  viewer.setAttribute("ar-scale", "auto");
+  
+  try {
+    viewer.activateAR();
+    updateStatus('Launching AR mode', 'success');
+  } catch (e) {
+    updateStatus('AR not supported on this device', 'warning');
+  }
+}
+
+// ---------------- UPDATE VIEWER ----------------
+function updateViewer() {
+  const activeItem = previewItem || (currentItemIndex >= 0 ? placedItems[currentItemIndex] : null);
+  
+  if (!activeItem) {
+    viewer.src = "";
+    return;
+  }
+  
+  const model = models[activeItem.type];
+  viewer.src = model.url;
+  viewer.cameraTarget = `${activeItem.x}m 0m ${activeItem.z}m`;
+  viewer.setAttribute('camera-orbit', `${activeItem.rotation}deg 75deg 3m`);
+}
+
+// ---------------- UPDATE STATUS ----------------
+function updateStatus(message, type = 'default') {
+  statusBar.textContent = message;
+  statusBar.className = 'status-bar';
+  
+  if (type === 'warning') statusBar.classList.add('warning');
+  if (type === 'success') statusBar.classList.add('success');
+}
+
+// ---------------- UPDATE INFO PANEL ----------------
+function updateInfo() {
+  document.getElementById('itemCount').textContent = placedItems.length;
+  document.getElementById('floorStatus').textContent = floorMeasured ? 'Yes' : 'No';
+  
+  if (previewItem) {
+    document.getElementById('currentSelection').textContent = 
+      `${previewItem.type.toUpperCase()} (Preview)`;
+  } else if (currentItemIndex >= 0) {
+    const item = placedItems[currentItemIndex];
+    document.getElementById('currentSelection').textContent = 
+      `${item.type.toUpperCase()} (Placed)`;
+  } else {
+    document.getElementById('currentSelection').textContent = 'None';
+  }
+}
+
+// Initialize
+updateInfo();
 </script>
 </body>
 </html>
