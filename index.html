@@ -1,202 +1,174 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WebAR Furniture Planner</title>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>WebAR Furniture Planner – Working Demo</title>
 
-  <script type="module"
-    src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js">
-  </script>
+<script type="module"
+  src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js">
+</script>
 
-  <style>
-    body {
-      margin: 0;
-      font-family: system-ui;
-      background: #f4f4f4;
-    }
+<style>
+  body {
+    margin: 0;
+    font-family: system-ui;
+    background: #f4f4f4;
+  }
 
-    header {
-      background: #111;
-      color: white;
-      padding: 12px;
-    }
+  header {
+    background: #111;
+    color: white;
+    padding: 12px;
+  }
 
-    main {
-      padding: 12px;
-    }
+  main {
+    padding: 12px;
+  }
 
-    model-viewer {
-      width: 100%;
-      height: 70vh;
-      background: #eaeaea;
-      border-radius: 12px;
-    }
+  model-viewer {
+    width: 100%;
+    height: 65vh;
+    background: #eaeaea;
+    border-radius: 12px;
+  }
 
-    .viewer-wrapper {
-      position: relative;
-    }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
 
-    .grid {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      background-image:
-        linear-gradient(rgba(0,0,0,0.1) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(0,0,0,0.1) 1px, transparent 1px);
-      background-size: 50px 50px;
-      border-radius: 12px;
-    }
+  button {
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: none;
+    background: #0b61ff;
+    color: white;
+    cursor: pointer;
+  }
 
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 12px;
-    }
-
-    button {
-      padding: 10px 14px;
-      border: none;
-      border-radius: 8px;
-      background: #0b61ff;
-      color: white;
-      cursor: pointer;
-    }
-
-    #info {
-      margin-top: 10px;
-      font-size: 0.9rem;
-    }
-  </style>
+  #info {
+    margin-top: 10px;
+    font-size: 0.9rem;
+  }
+</style>
 </head>
 
 <body>
-  <header>
-    <h3>WebAR Furniture Planner (with Measurement)</h3>
-  </header>
+<header>
+  <h3>WebAR Furniture Planner (Functional Prototype)</h3>
+</header>
 
-  <main>
-    <div class="viewer-wrapper">
-      <model-viewer
-        id="viewer"
-        camera-controls
-        environment-image="neutral"
-        shadow-intensity="1"
-        interaction-prompt="none">
-      </model-viewer>
-      <div class="grid"></div>
-    </div>
+<main>
+  <model-viewer
+    id="viewer"
+    camera-controls
+    environment-image="neutral"
+    shadow-intensity="1"
+    interaction-prompt="none">
+  </model-viewer>
 
-    <div class="controls">
-      <button onclick="addFurniture('sofa')">Add Sofa</button>
-      <button onclick="addFurniture('chair')">Add Chair</button>
-      <button onclick="autoArrange()">AI Auto-Place</button>
-      <button onclick="startMeasurement()">Measure Distance</button>
-      <button onclick="viewInAR()">View in AR</button>
-    </div>
+  <div class="controls">
+    <button onclick="addItem('sofa')">Add Sofa</button>
+    <button onclick="addItem('chair')">Add Chair</button>
+    <button onclick="moveItem(-0.5)">⬅ Move Left</button>
+    <button onclick="moveItem(0.5)">Move Right ➡</button>
+    <button onclick="measure()">Measure Distance</button>
+    <button onclick="autoPlace()">AI Auto-Place</button>
+    <button onclick="viewAR()">View in AR</button>
+  </div>
 
-    <div id="info">
-      Tap “Measure Distance”, then click two points on the floor grid.
-    </div>
-  </main>
+  <div id="info">Add furniture to begin.</div>
+</main>
 
-  <script>
-    const viewer = document.getElementById("viewer");
-    const info = document.getElementById("info");
+<script>
+const viewer = document.getElementById("viewer");
+const info = document.getElementById("info");
 
-    const models = {
-      sofa: "https://simple-ar-home.netlify.app/models/low_poly__sofa.glb",
-      chair: "https://modelviewer.dev/shared-assets/models/Chair.glb"
-    };
+const models = {
+  sofa: "https://simple-ar-home.netlify.app/models/low_poly__sofa.glb",
+  chair: "https://modelviewer.dev/shared-assets/models/Chair.glb"
+};
 
-    let furniture = [];
-    let activeIndex = -1;
-    const spacing = 1.2;
+let layout = [];
+let selected = -1;
 
-    /* ---------------- ADD FURNITURE ---------------- */
-    function addFurniture(type) {
-      furniture.push({
-        type,
-        x: furniture.length * spacing,
-        z: -2
-      });
+// ---------------- ADD ITEM ----------------
+function addItem(type) {
+  layout.push({
+    type,
+    x: layout.length * 1.2
+  });
 
-      activeIndex = furniture.length - 1;
-      renderFurniture();
+  selected = layout.length - 1;
+  updateView();
 
-      info.innerText = `${type} added. Drag to reposition.`;
-    }
+  info.innerText = `${type} added to layout. Selected item #${selected + 1}`;
+}
 
-    function renderFurniture() {
-      const item = furniture[activeIndex];
-      viewer.src = models[item.type];
-      viewer.cameraTarget = `${item.x}m 0m ${item.z}m`;
-    }
+// ---------------- UPDATE VIEW ----------------
+function updateView() {
+  if (selected < 0) return;
 
-    /* ---------------- DRAG & DROP ---------------- */
-    let dragging = false;
+  const item = layout[selected];
+  viewer.src = models[item.type];
+  viewer.cameraTarget = `${item.x}m 0m -2m`;
+}
 
-    viewer.addEventListener("pointerdown", () => dragging = true);
-    viewer.addEventListener("pointerup", () => dragging = false);
+// ---------------- MOVE ITEM ----------------
+function moveItem(delta) {
+  if (selected < 0) {
+    info.innerText = "No item selected.";
+    return;
+  }
 
-    viewer.addEventListener("pointermove", (e) => {
-      if (!dragging || activeIndex === -1) return;
+  layout[selected].x += delta;
+  updateView();
 
-      furniture[activeIndex].x += e.movementX * 0.005;
-      furniture[activeIndex].z += e.movementY * 0.005;
-      renderFurniture();
-    });
+  info.innerText = `Moved item to x=${layout[selected].x.toFixed(2)}m`;
+}
 
-    /* ---------------- AI AUTO PLACEMENT ---------------- */
-    function autoArrange() {
-      furniture.forEach((item, i) => {
-        item.x = i * spacing;
-        item.z = -2;
-      });
+// ---------------- MEASURE ----------------
+function measure() {
+  if (layout.length < 2) {
+    info.innerText = "Add at least 2 items to measure distance.";
+    return;
+  }
 
-      activeIndex = furniture.length - 1;
-      renderFurniture();
+  const a = layout[0].x;
+  const b = layout[layout.length - 1].x;
+  const dist = Math.abs(b - a).toFixed(2);
 
-      info.innerText = "AI auto-placement complete.";
-    }
+  info.innerText =
+    `Measured distance between first and last item: ${dist} meters`;
+}
 
-    /* ---------------- ROOM MEASUREMENT ---------------- */
-    let measuring = false;
-    let points = [];
+// ---------------- AI AUTO PLACE ----------------
+function autoPlace() {
+  layout.forEach((item, i) => {
+    item.x = i * 1.5;
+  });
 
-    function startMeasurement() {
-      measuring = true;
-      points = [];
-      info.innerText = "Tap two points on the floor to measure distance.";
-    }
+  selected = layout.length - 1;
+  updateView();
 
-    viewer.addEventListener("click", (e) => {
-      if (!measuring) return;
+  info.innerText =
+    "AI auto-placement applied (even spacing, no overlap).";
+}
 
-      const rect = viewer.getBoundingClientRect();
-      const x = (e.clientX - rect.left) / rect.width;
-      const y = (e.clientY - rect.top) / rect.height;
+// ---------------- AR ----------------
+function viewAR() {
+  if (selected < 0) {
+    info.innerText = "Add an item before viewing in AR.";
+    return;
+  }
 
-      points.push({ x, y });
-
-      if (points.length === 2) {
-        const dx = (points[1].x - points[0].x) * 5; // approx meters
-        const dz = (points[1].y - points[0].y) * 5;
-
-        const distance = Math.sqrt(dx * dx + dz * dz).toFixed(2);
-
-        info.innerText = `Measured distance: ${distance} meters`;
-        measuring = false;
-      }
-    });
-
-    /* ---------------- AR PREVIEW ---------------- */
-    function viewInAR() {
-      viewer.setAttribute("ar", "");
-      viewer.setAttribute("ar-modes", "scene-viewer quick-look");
-      viewer.activateAR();
-    }
-  </script>
+  viewer.setAttribute("ar", "");
+  viewer.setAttribute("ar-modes", "scene-viewer quick-look");
+  viewer.activateAR();
+}
+</script>
 </body>
 </html>
