@@ -56,19 +56,21 @@
     </header>
 
     <main>
-      <model-viewer
-        id="viewer"
-        src="https://simple-ar-home.netlify.app/models/low_poly__sofa.glb"
-        ar
-        ar-modes="webxr scene-viewer quick-look"
-        environment-image="neutral"
-        camera-controls
-        shadow-intensity="1"
-        interaction-prompt="auto"
-        scale="1 1 1"
-      >
-        <button slot="ar-button">View in your space</button>
-      </model-viewer>
+     <model-viewer
+  src="https://simple-ar-home.netlify.app/models/low_poly__sofa.glb"
+  ar
+  ar-modes="scene-viewer quick-look"
+  camera-controls
+  environment-image="neutral"
+  shadow-intensity="1"
+  exposure="1"
+  ios-src="https://simple-ar-home.netlify.app/models/low_poly__sofa.usdz"
+>
+  <button slot="ar-button">
+    View in your space
+  </button>
+</model-viewer>
+
 
       <div class="controls">
         <button onclick="addChair()">Add Chair</button>
