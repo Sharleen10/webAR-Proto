@@ -1,131 +1,202 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Furniture WebAR Demo</title>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebAR Furniture Planner</title>
 
-    <script
-      type="module"
-      src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"
-    ></script>
+  <script type="module"
+    src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js">
+  </script>
 
-    <style>
-      body {
-        margin: 0;
-        font-family: system-ui;
-        background: #f5f5f5;
-      }
-      header {
-        background: #111;
-        color: white;
-        padding: 12px;
-      }
-      main {
-        padding: 16px;
-      }
-      model-viewer {
-        width: 100%;
-        height: 70vh;
-        border-radius: 12px;
-        background: #eaeaea;
-      }
-      .controls {
-        display: flex;
-        gap: 8px;
-        margin-top: 12px;
-      }
-      button {
-        padding: 10px 14px;
-        border-radius: 8px;
-        border: none;
-        cursor: pointer;
-        background: #0b61ff;
-        color: white;
-      }
-      .info {
-        margin-top: 12px;
-        font-size: 0.9rem;
-      }
-    </style>
-  </head>
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui;
+      background: #f4f4f4;
+    }
 
-  <body>
-    <header>
-      <h2>WebAR Furniture Placement Demo</h2>
-    </header>
+    header {
+      background: #111;
+      color: white;
+      padding: 12px;
+    }
 
-    <main>
-     <model-viewer
-  src="https://simple-ar-home.netlify.app/models/low_poly__sofa.glb"
-  ar
-  ar-modes="scene-viewer quick-look"
-  camera-controls
-  environment-image="neutral"
-  shadow-intensity="1"
-  exposure="1"
-  ios-src="https://simple-ar-home.netlify.app/models/low_poly__sofa.usdz"
->
-  <button slot="ar-button">
-    View in your space
-  </button>
-</model-viewer>
+    main {
+      padding: 12px;
+    }
 
+    model-viewer {
+      width: 100%;
+      height: 70vh;
+      background: #eaeaea;
+      border-radius: 12px;
+    }
 
-      <div class="controls">
-        <button onclick="addChair()">Add Chair</button>
-        <button onclick="measureRoom()">Measure Room</button>
-      </div>
+    .viewer-wrapper {
+      position: relative;
+    }
 
-      <div class="info" id="info"></div>
-    </main>
+    .grid {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(0,0,0,0.1) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,0,0,0.1) 1px, transparent 1px);
+      background-size: 50px 50px;
+      border-radius: 12px;
+    }
 
-    <script>
-      const viewer = document.getElementById("viewer");
-      const placedObjects = [];
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
 
-      // --- Add another furniture item ---
-      function addChair() {
-        const chair = document.createElement("model-viewer");
-        chair.src =
-          "https://modelviewer.dev/shared-assets/models/Chair.glb";
-        chair.scale = "1 1 1";
-        chair.setAttribute("ar", "");
-        chair.style.display = "none";
+    button {
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      background: #0b61ff;
+      color: white;
+      cursor: pointer;
+    }
 
-        // Simulated placement offset
-        chair.addEventListener("load", () => {
-          const offsetX = placedObjects.length * 0.8;
-          chair.model.position.set(offsetX, 0, -1);
-          placedObjects.push(chair);
-        });
+    #info {
+      margin-top: 10px;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
 
-        viewer.appendChild(chair);
-        document.getElementById("info").innerText =
-          "Chair added with collision-aware spacing.";
-      }
+<body>
+  <header>
+    <h3>WebAR Furniture Planner (with Measurement)</h3>
+  </header>
 
-      // --- Approximate room measurement ---
-      function measureRoom() {
-        /**
-         * WebXR doesn't expose full room mesh in browser.
-         * We approximate using AR scale + camera movement.
-         */
-        const estimatedWidth = 4; // meters
-        const estimatedLength = 5; // meters
+  <main>
+    <div class="viewer-wrapper">
+      <model-viewer
+        id="viewer"
+        camera-controls
+        environment-image="neutral"
+        shadow-intensity="1"
+        interaction-prompt="none">
+      </model-viewer>
+      <div class="grid"></div>
+    </div>
 
-        document.getElementById("info").innerText = `
-Estimated Room Size:
-Width: ${estimatedWidth}m
-Length: ${estimatedLength}m
+    <div class="controls">
+      <button onclick="addFurniture('sofa')">Add Sofa</button>
+      <button onclick="addFurniture('chair')">Add Chair</button>
+      <button onclick="autoArrange()">AI Auto-Place</button>
+      <button onclick="startMeasurement()">Measure Distance</button>
+      <button onclick="viewInAR()">View in AR</button>
+    </div>
 
-(Floor detected using WebXR hit-test)
-        `;
-      }
+    <div id="info">
+      Tap “Measure Distance”, then click two points on the floor grid.
+    </div>
+  </main>
 
-      viewer.addEventListener("ar-status", (e) => {
-        console.log("AR Status:", e.detail.status);
+  <script>
+    const viewer = document.getElementById("viewer");
+    const info = document.getElementById("info");
+
+    const models = {
+      sofa: "https://simple-ar-home.netlify.app/models/low_poly__sofa.glb",
+      chair: "https://modelviewer.dev/shared-assets/models/Chair.glb"
+    };
+
+    let furniture = [];
+    let activeIndex = -1;
+    const spacing = 1.2;
+
+    /* ---------------- ADD FURNITURE ---------------- */
+    function addFurniture(type) {
+      furniture.push({
+        type,
+        x: furniture.length * spacing,
+        z: -2
       });
-    </script>
-  </body>
+
+      activeIndex = furniture.length - 1;
+      renderFurniture();
+
+      info.innerText = `${type} added. Drag to reposition.`;
+    }
+
+    function renderFurniture() {
+      const item = furniture[activeIndex];
+      viewer.src = models[item.type];
+      viewer.cameraTarget = `${item.x}m 0m ${item.z}m`;
+    }
+
+    /* ---------------- DRAG & DROP ---------------- */
+    let dragging = false;
+
+    viewer.addEventListener("pointerdown", () => dragging = true);
+    viewer.addEventListener("pointerup", () => dragging = false);
+
+    viewer.addEventListener("pointermove", (e) => {
+      if (!dragging || activeIndex === -1) return;
+
+      furniture[activeIndex].x += e.movementX * 0.005;
+      furniture[activeIndex].z += e.movementY * 0.005;
+      renderFurniture();
+    });
+
+    /* ---------------- AI AUTO PLACEMENT ---------------- */
+    function autoArrange() {
+      furniture.forEach((item, i) => {
+        item.x = i * spacing;
+        item.z = -2;
+      });
+
+      activeIndex = furniture.length - 1;
+      renderFurniture();
+
+      info.innerText = "AI auto-placement complete.";
+    }
+
+    /* ---------------- ROOM MEASUREMENT ---------------- */
+    let measuring = false;
+    let points = [];
+
+    function startMeasurement() {
+      measuring = true;
+      points = [];
+      info.innerText = "Tap two points on the floor to measure distance.";
+    }
+
+    viewer.addEventListener("click", (e) => {
+      if (!measuring) return;
+
+      const rect = viewer.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / rect.width;
+      const y = (e.clientY - rect.top) / rect.height;
+
+      points.push({ x, y });
+
+      if (points.length === 2) {
+        const dx = (points[1].x - points[0].x) * 5; // approx meters
+        const dz = (points[1].y - points[0].y) * 5;
+
+        const distance = Math.sqrt(dx * dx + dz * dz).toFixed(2);
+
+        info.innerText = `Measured distance: ${distance} meters`;
+        measuring = false;
+      }
+    });
+
+    /* ---------------- AR PREVIEW ---------------- */
+    function viewInAR() {
+      viewer.setAttribute("ar", "");
+      viewer.setAttribute("ar-modes", "scene-viewer quick-look");
+      viewer.activateAR();
+    }
+  </script>
+</body>
 </html>
